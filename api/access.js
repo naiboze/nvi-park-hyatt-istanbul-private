@@ -13,7 +13,11 @@ module.exports=async function access(req,res){
   if(req.method!=='POST'){res.setHeader('Allow','POST');res.statusCode=405;return res.end('Method not allowed');}
   // Reject cross-origin form submissions when the browser supplies an Origin.
   const origin=req.headers.origin;
-  if(origin){try{if(new URL(origin).host!==req.headers.host){res.statusCode=403;return res.end('Forbidden');}}catch{res.statusCode=403;return res.end('Forbidden');}}
+  if(origin){try{
+    const oh=new URL(origin).host;
+    const allowed=[req.headers.host,req.headers['x-forwarded-host']].filter(Boolean);
+    if(!allowed.includes(oh)){res.statusCode=403;return res.end('Forbidden');}
+  }catch{res.statusCode=403;return res.end('Forbidden');}}
   let f;try{f=await fields(req);}catch{return a.redirect(res,'/?error=invalid');}
   const lang=f.lang==='tr'?'tr':'en';
   if(f.action==='logout'){res.setHeader('Set-Cookie',a.cookie('',0));return a.redirect(res,`/?lang=${lang}`);}
