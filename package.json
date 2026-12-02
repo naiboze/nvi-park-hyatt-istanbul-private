@@ -1,0 +1,7 @@
+{
+  "name": "nvi-park-hyatt-istanbul-private",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": "22.x" },
+  "scripts": { "test": "node --test tests/gateway.test.cjs" }
+}
