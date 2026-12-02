@@ -11,18 +11,21 @@ async function fields(req) {
 module.exports=async function access(req,res){
   a.headers(res);
   if(req.method!=='POST'){res.setHeader('Allow','POST');res.statusCode=405;return res.end('Method not allowed');}
-  // CSRF guard: reject only genuinely foreign origins. On Vercel the public host
-  // can live in x-forwarded-host while req.headers.host is an internal value, so we
-  // compare the registrable domain (last two labels) against both.
+  // CSRF guard. The access page uses Referrer-Policy: no-referrer, which makes
+  // browsers send `Origin: null` on the form POST; that and a missing/unparseable
+  // Origin are legitimate same-site submissions (the session cookie is SameSite=Lax).
+  // We only reject a real Origin whose registrable domain differs from the request host.
   const origin=req.headers.origin;
-  if(origin){
+  if(origin && origin!=='null'){
     const reg=(h)=>{h=(h||'').split(':')[0].toLowerCase();const p=h.split('.');return p.slice(-2).join('.');};
-    let oh='';try{oh=new URL(origin).host;}catch{oh=origin;}
-    const hosts=[req.headers.host,req.headers['x-forwarded-host']].filter(Boolean);
-    const ok=hosts.some(h=>h===oh||reg(h)===reg(oh));
-    if(hosts.length && !ok){
-      try{console.warn('[access] origin mismatch',{origin:oh,host:req.headers.host,xfh:req.headers['x-forwarded-host']});}catch{}
-      res.statusCode=403;return res.end('Forbidden - cross-site request blocked');
+    let oh='';try{oh=new URL(origin).host;}catch{oh='';}
+    if(oh){
+      const hosts=[req.headers.host,req.headers['x-forwarded-host']].filter(Boolean);
+      const ok=!hosts.length||hosts.some(h=>h===oh||reg(h)===reg(oh));
+      if(!ok){
+        res.statusCode=403;
+        return res.end('Forbidden [v3] origin='+oh+' | host='+(req.headers.host||'-')+' | xfh='+(req.headers['x-forwarded-host']||'-'));
+      }
     }
   }
   let f;try{f=await fields(req);}catch{return a.redirect(res,'/?error=invalid');}
